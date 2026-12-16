@@ -29,24 +29,28 @@ Download `cursor-cloud-<version>-macos-universal.tar.gz` from
 [GitHub Releases](https://github.com/stalkermv/cursor-cloud-cli/releases). The archive contains a universal binary for
 Apple silicon and Intel Macs, together with the license and this README.
 
-```bash
-tar -xzf cursor-cloud-0.1.0-macos-universal.tar.gz
-cd cursor-cloud-0.1.0-macos-universal
-install -m 755 cursor-cloud /usr/local/bin/cursor-cloud
-```
-
-Each release also has a `.sha256` file. Check the download with:
+Each release also has a `.sha256` file. In the download directory, check the archive before
+extracting it:
 
 ```bash
 shasum -a 256 -c cursor-cloud-0.1.0-macos-universal.tar.gz.sha256
 ```
 
-The binary is not signed or notarized. If you downloaded the archive with a browser, macOS
-quarantines it and refuses to run the binary. Remove the quarantine attribute first:
+Then extract the archive and install the binary:
 
 ```bash
+tar -xzf cursor-cloud-0.1.0-macos-universal.tar.gz
+cd cursor-cloud-0.1.0-macos-universal
 xattr -d com.apple.quarantine cursor-cloud
+install -m 755 cursor-cloud /usr/local/bin/cursor-cloud
 ```
+
+The binary is not signed or notarized. If you downloaded the archive with a browser, macOS
+quarantines it, and `install` keeps the quarantine attribute on the installed copy, so remove
+it before installing. If the binary is not quarantined, `xattr` reports
+`No such xattr: com.apple.quarantine`; you can ignore that message. If you installed the
+binary without removing the attribute first, run
+`xattr -d com.apple.quarantine /usr/local/bin/cursor-cloud`.
 
 ### Build from source
 
