@@ -1,0 +1,17 @@
+.DS_Store
+/.build
+/Packages
+xcuserdata/
+DerivedData/
+.swiftpm
+Package.resolved
+.docc-build
+
+# Local agent notes and internal docs.
+/AGENTS.md
+/docs/
+
+# Environment & credentials
+.env
+.env.*
+credentials.json
