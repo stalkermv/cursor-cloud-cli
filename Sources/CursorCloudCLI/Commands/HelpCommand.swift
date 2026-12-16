@@ -51,6 +51,8 @@ public enum HelpCommand {
   --help, -h               Show this help message
   --version, -v            Show version information
 
+Run 'cursor-cloud <command> --help' or 'cursor-cloud help <command>' for command options.
+
 \(bold("STDIN SUPPORT:"))
   Any prompt argument (new, send, steer, chat) accepts '-' or piped stdin.
 """
