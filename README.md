@@ -1,7 +1,7 @@
 # cursor-cloud & CursorCloudKit
 
 [![Swift 6.0+](https://img.shields.io/badge/Swift-6.0+-orange.svg)](https://swift.org)
-[![Platform macOS 14+](https://img.shields.io/badge/Platform-macOS%2014+-blue.svg)](https://developer.apple.com)
+[![Platform macOS 15+](https://img.shields.io/badge/Platform-macOS%2015+-blue.svg)](https://developer.apple.com)
 [![Cursor Cloud Agents API v1](https://img.shields.io/badge/Cursor%20API-v1-purple.svg)](https://cursor.com/docs/cloud-agent/api/endpoints)
 
 A Swift client library (**CursorCloudKit**) and a command-line tool (**cursor-cloud**) for the
@@ -15,7 +15,7 @@ third-party dependencies.
 
 ## Requirements
 
-- macOS 14 or later
+- macOS 15 or later
 - Swift 6.0 or later (Xcode 16 or later)
 
 ## Installation
