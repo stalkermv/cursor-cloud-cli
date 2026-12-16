@@ -43,10 +43,13 @@ jobs:
 
       - name: Check the tag against the CLI version
         id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            tag="${{ inputs.tag }}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="$INPUT_TAG"
             if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
               echo "::error::Tag $tag does not exist in the repository."
               exit 1
