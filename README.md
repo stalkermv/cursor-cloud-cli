@@ -1,5 +1,6 @@
 # cursor-cloud & CursorCloudKit
 
+[![Tests](https://github.com/stalkermv/cursor-cloud-cli/actions/workflows/tests.yml/badge.svg)](https://github.com/stalkermv/cursor-cloud-cli/actions/workflows/tests.yml)
 [![Swift 6.0+](https://img.shields.io/badge/Swift-6.0+-orange.svg)](https://swift.org)
 [![Platform macOS 15+](https://img.shields.io/badge/Platform-macOS%2015+-blue.svg)](https://developer.apple.com)
 [![Cursor Cloud Agents API v1](https://img.shields.io/badge/Cursor%20API-v1-purple.svg)](https://cursor.com/docs/cloud-agent/api/endpoints)
@@ -25,7 +26,7 @@ This is an unofficial tool, not affiliated with or endorsed by Cursor or Anysphe
 ### Download a release
 
 Download `cursor-cloud-<version>-macos-universal.tar.gz` from
-[GitHub Releases](<repository-url>/releases). The archive contains a universal binary for
+[GitHub Releases](https://github.com/stalkermv/cursor-cloud-cli/releases). The archive contains a universal binary for
 Apple silicon and Intel Macs, together with the license and this README.
 
 ```bash
@@ -50,7 +51,7 @@ xattr -d com.apple.quarantine cursor-cloud
 ### Build from source
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/stalkermv/cursor-cloud-cli
 cd cursor-cloud-cli
 swift build -c release
 install -m 755 .build/release/cursor-cloud /usr/local/bin/cursor-cloud
@@ -61,7 +62,7 @@ To use the library from another package, add the repository as a dependency and 
 
 ```swift
 dependencies: [
-    .package(url: "<repository-url>", branch: "main")
+    .package(url: "https://github.com/stalkermv/cursor-cloud-cli", branch: "main")
 ],
 targets: [
     .target(
