@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish, for example 0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish the universal binary
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
+      - name: Record the selected toolchain
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          swift --version
+
+      - name: Check the tag against the CLI version
+        id: version
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="${{ inputs.tag }}"
+            if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "::error::Tag $tag does not exist in the repository."
+              exit 1
+            fi
+          else
+            tag="${GITHUB_REF_NAME}"
+          fi
+          if ! [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag $tag is not a semantic version without a v prefix."
+            exit 1
+          fi
+          cli_version="$(sed -nE 's/.*static let version = "([^"]+)".*/\1/p' Sources/CursorCloudCLI/Commands/HelpCommand.swift)"
+          if [ -z "$cli_version" ]; then
+            echo "::error::Could not read the CLI version from HelpCommand.swift."
+            exit 1
+          fi
+          # A pre-release tag such as 0.1.0-beta.1 matches CLI version 0.1.0.
+          if [ "${tag%%-*}" != "$cli_version" ]; then
+            echo "::error::Tag $tag does not match the CLI version $cli_version in HelpCommand.swift."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Run tests
+        run: swift test --parallel
+
+      - name: Build the universal release binary
+        run: swift build -c release --arch arm64 --arch x86_64 --product cursor-cloud
+
+      - name: Verify the architectures and strip the binary
+        run: |
+          set -euo pipefail
+          # Ask SwiftPM for the output directory: the default build system writes to
+          # .build/out/Products/Release, the native one to .build/apple/Products/Release.
+          bin_dir="$(swift build -c release --arch arm64 --arch x86_64 --product cursor-cloud --show-bin-path)"
+          binary="$bin_dir/cursor-cloud"
+          lipo -info "$binary"
+          for arch in arm64 x86_64; do
+            if ! lipo -archs "$binary" | tr ' ' '\n' | grep -qx "$arch"; then
+              echo "::error::The release binary does not contain $arch."
+              exit 1
+            fi
+          done
+          strip -x "$binary"
+          lipo -info "$binary"
+
+      - name: Package the release
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          name="cursor-cloud-$TAG-macos-universal"
+          stage="$RUNNER_TEMP/$name"
+          mkdir -p "$stage" dist
+          bin_dir="$(swift build -c release --arch arm64 --arch x86_64 --product cursor-cloud --show-bin-path)"
+          cp "$bin_dir/cursor-cloud" LICENSE README.md "$stage/"
+          tar -czf "dist/$name.tar.gz" -C "$RUNNER_TEMP" "$name"
+          (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
+          tar -tzf "dist/$name.tar.gz"
+          cat "dist/$name.tar.gz.sha256"
+
+      - name: Create the GitHub release
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          name="cursor-cloud-$TAG-macos-universal"
+          args=(--generate-notes --title "$TAG")
+          if [[ "$TAG" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # The release already exists, for example from an earlier manual run. Replace its files.
+            gh release upload "$TAG" "dist/$name.tar.gz" "dist/$name.tar.gz.sha256" --clobber
+          else
+            gh release create "$TAG" "dist/$name.tar.gz" "dist/$name.tar.gz.sha256" "${args[@]}"
+          fi
