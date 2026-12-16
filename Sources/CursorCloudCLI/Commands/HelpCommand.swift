@@ -2,7 +2,7 @@ import Foundation
 
 /// Provides CLI usage documentation and version information.
 public enum HelpCommand {
-    public static let version = "1.0.0"
+    public static let version = "0.1.0"
 
     public static func showVersion(context: CLIContext) {
         if context.console.isJSONMode {
