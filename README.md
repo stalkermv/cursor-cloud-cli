@@ -8,6 +8,8 @@ A Swift client library (**CursorCloudKit**) and a command-line tool (**cursor-cl
 [Cursor Cloud Agents API v1](https://cursor.com/docs/cloud-agent/api/endpoints). The package has no
 third-party dependencies.
 
+This is an unofficial tool, not affiliated with or endorsed by Cursor or Anysphere.
+
 - **CursorCloudKit** provides typed models, async requests, Server-Sent Events (SSE) decoding,
   retries, and credential lookup. It can be embedded in other Swift tools.
 - **cursor-cloud** exposes the same API from the terminal. With `--json` it writes JSON (or
