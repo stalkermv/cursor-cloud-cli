@@ -22,7 +22,32 @@ This is an unofficial tool, not affiliated with or endorsed by Cursor or Anysphe
 
 ## Installation
 
-Build the command-line tool from source:
+### Download a release
+
+Download `cursor-cloud-<version>-macos-universal.tar.gz` from
+[GitHub Releases](<repository-url>/releases). The archive contains a universal binary for
+Apple silicon and Intel Macs, together with the license and this README.
+
+```bash
+tar -xzf cursor-cloud-0.1.0-macos-universal.tar.gz
+cd cursor-cloud-0.1.0-macos-universal
+install -m 755 cursor-cloud /usr/local/bin/cursor-cloud
+```
+
+Each release also has a `.sha256` file. Check the download with:
+
+```bash
+shasum -a 256 -c cursor-cloud-0.1.0-macos-universal.tar.gz.sha256
+```
+
+The binary is not signed or notarized. If you downloaded the archive with a browser, macOS
+quarantines it and refuses to run the binary. Remove the quarantine attribute first:
+
+```bash
+xattr -d com.apple.quarantine cursor-cloud
+```
+
+### Build from source
 
 ```bash
 git clone <repository-url>
