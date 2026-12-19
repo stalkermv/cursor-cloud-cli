@@ -58,7 +58,18 @@ public struct CLIApplication: Sendable {
                 return ExitCode.success.rawValue
             }
 
+            if parsed.commandPath.first == "help", parsed.commandPath.count > 1 || !parsed.positionalArgs.isEmpty {
+                let topic = parsed.commandPath.count > 1 ? parsed.commandPath[1] : parsed.positionalArgs[0]
+                if HelpCommand.showCommandHelp(topic, context: context) {
+                    return ExitCode.success.rawValue
+                }
+            }
+
             if parsed.isHelp || parsed.commandPath.isEmpty || parsed.commandPath.first == "help" {
+                if parsed.isHelp, let command = parsed.commandPath.first, command != "help",
+                   HelpCommand.showCommandHelp(command, context: context) {
+                    return ExitCode.success.rawValue
+                }
                 HelpCommand.showHelp(context: context)
                 return ExitCode.success.rawValue
             }

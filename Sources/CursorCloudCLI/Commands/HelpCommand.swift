@@ -2,7 +2,7 @@ import Foundation
 
 /// Provides CLI usage documentation and version information.
 public enum HelpCommand {
-    public static let version = "1.0.0"
+    public static let version = "0.1.0"
 
     public static func showVersion(context: CLIContext) {
         if context.console.isJSONMode {
@@ -50,6 +50,8 @@ public enum HelpCommand {
   --no-color               Disable ANSI terminal colors
   --help, -h               Show this help message
   --version, -v            Show version information
+
+Run 'cursor-cloud <command> --help' or 'cursor-cloud help <command>' for command options.
 
 \(bold("STDIN SUPPORT:"))
   Any prompt argument (new, send, steer, chat) accepts '-' or piped stdin.
