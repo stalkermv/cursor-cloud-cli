@@ -58,8 +58,8 @@ jobs:
           mkdir -p dist
           for arch in x86_64 aarch64; do
             sdk="$arch-swift-linux-musl"
-            swift build -c release --swift-sdk "$sdk" --product cursor-cloud
-            bin_dir="$(swift build -c release --swift-sdk "$sdk" --product cursor-cloud --show-bin-path)"
+            swift build -c release --swift-sdk "$sdk" --product cursor-cloud -Xlinker -s
+            bin_dir="$(swift build -c release --swift-sdk "$sdk" --product cursor-cloud -Xlinker -s --show-bin-path)"
             case "$arch" in x86_64) label=x86_64 ;; aarch64) label=arm64 ;; esac
             name="cursor-cloud-$tag-linux-$label"
             stage="$RUNNER_TEMP/$name"
