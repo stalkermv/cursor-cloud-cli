@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import CursorCloudKit
 
 final class MockTransport: CursorCloudHTTPTransport, @unchecked Sendable {

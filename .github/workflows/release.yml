@@ -20,8 +20,67 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  linux:
+    name: Build the static Linux binaries
+    runs-on: ubuntu-latest
+    container: swift:6.4.4
+    timeout-minutes: 30
+    env:
+      # The Static Linux SDK must match the toolchain version in the container above.
+      # Checksum from https://www.swift.org/api/v1/install/releases.json (swift-6.4.4-RELEASE).
+      STATIC_SDK_URL: https://download.swift.org/swift-6.4.4-release/static-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz
+      STATIC_SDK_CHECKSUM: 3360d7f1266fa76c74dd5ab91faab000486d536b3fcebea7166e36580c398e2c
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Install the Static Linux SDK
+        run: |
+          set -euo pipefail
+          swift --version
+          swift sdk install "$STATIC_SDK_URL" --checksum "$STATIC_SDK_CHECKSUM"
+          swift sdk list
+
+      - name: Run tests
+        run: swift test --parallel
+
+      - name: Build and package the static binaries
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          # The tag is checked against the CLI version in the release job, which publishes nothing
+          # when it does not match.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then tag="$INPUT_TAG"; else tag="$GITHUB_REF_NAME"; fi
+          mkdir -p dist
+          for arch in x86_64 aarch64; do
+            sdk="$arch-swift-linux-musl"
+            swift build -c release --swift-sdk "$sdk" --product cursor-cloud
+            bin_dir="$(swift build -c release --swift-sdk "$sdk" --product cursor-cloud --show-bin-path)"
+            case "$arch" in x86_64) label=x86_64 ;; aarch64) label=arm64 ;; esac
+            name="cursor-cloud-$tag-linux-$label"
+            stage="$RUNNER_TEMP/$name"
+            mkdir -p "$stage"
+            cp "$bin_dir/cursor-cloud" LICENSE README.md "$stage/"
+            tar -czf "dist/$name.tar.gz" -C "$RUNNER_TEMP" "$name"
+            (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+          done
+          ls -l dist
+          cat dist/*.sha256
+
+      - name: Upload the Linux archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-archives
+          path: dist/
+          if-no-files-found: error
+
   release:
     name: Build and publish the universal binary
+    needs: linux
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -111,19 +170,26 @@ jobs:
           tar -tzf "dist/$name.tar.gz"
           cat "dist/$name.tar.gz.sha256"
 
+      - name: Download the Linux archives
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-archives
+          path: dist/
+
       - name: Create the GitHub release
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           set -euo pipefail
-          name="cursor-cloud-$TAG-macos-universal"
           args=(--generate-notes --title "$TAG")
           if [[ "$TAG" == *-* ]]; then
             args+=(--prerelease)
           fi
+          files=(dist/*.tar.gz dist/*.tar.gz.sha256)
+          printf '%s\n' "${files[@]}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             # The release already exists, for example from an earlier manual run. Replace its files.
-            gh release upload "$TAG" "dist/$name.tar.gz" "dist/$name.tar.gz.sha256" --clobber
+            gh release upload "$TAG" "${files[@]}" --clobber
           else
-            gh release create "$TAG" "dist/$name.tar.gz" "dist/$name.tar.gz.sha256" "${args[@]}"
+            gh release create "$TAG" "${files[@]}" "${args[@]}"
           fi

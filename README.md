@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/stalkermv/cursor-cloud-cli/actions/workflows/tests.yml/badge.svg)](https://github.com/stalkermv/cursor-cloud-cli/actions/workflows/tests.yml)
 [![Swift 6.0+](https://img.shields.io/badge/Swift-6.0+-orange.svg)](https://swift.org)
-[![Platform macOS 15+](https://img.shields.io/badge/Platform-macOS%2015+-blue.svg)](https://developer.apple.com)
+[![Platform macOS 15+ | Linux](https://img.shields.io/badge/Platform-macOS%2015+%20%7C%20Linux-blue.svg)](https://www.swift.org/platform-support/)
 [![Cursor Cloud Agents API v1](https://img.shields.io/badge/Cursor%20API-v1-purple.svg)](https://cursor.com/docs/cloud-agent/api/endpoints)
 
 A Swift client library (**CursorCloudKit**) and a command-line tool (**cursor-cloud**) for the
@@ -18,12 +18,12 @@ This is an unofficial tool, not affiliated with or endorsed by Cursor or Anysphe
 
 ## Requirements
 
-- macOS 15 or later
-- Swift 6.0 or later (Xcode 16 or later)
+- macOS 15 or later, or Linux on x86_64 or arm64
+- To build from source: Swift 6.0 or later (Xcode 16 or later on macOS)
 
 ## Installation
 
-### Download a release
+### Download a release for macOS
 
 Download `cursor-cloud-<version>-macos-universal.tar.gz` from
 [GitHub Releases](https://github.com/stalkermv/cursor-cloud-cli/releases). The archive contains a universal binary for
@@ -51,6 +51,19 @@ it before installing. If the binary is not quarantined, `xattr` reports
 `No such xattr: com.apple.quarantine`; you can ignore that message. If you installed the
 binary without removing the attribute first, run
 `xattr -d com.apple.quarantine /usr/local/bin/cursor-cloud`.
+
+### Download a release for Linux
+
+Releases also include static Linux binaries, which run on any distribution without extra
+libraries: `cursor-cloud-<version>-linux-x86_64.tar.gz` and
+`cursor-cloud-<version>-linux-arm64.tar.gz`, each with a `.sha256` file. In the download
+directory:
+
+```bash
+sha256sum -c cursor-cloud-<version>-linux-x86_64.tar.gz.sha256
+tar -xzf cursor-cloud-<version>-linux-x86_64.tar.gz
+sudo install -m 755 cursor-cloud-<version>-linux-x86_64/cursor-cloud /usr/local/bin/cursor-cloud
+```
 
 ### Build from source
 
