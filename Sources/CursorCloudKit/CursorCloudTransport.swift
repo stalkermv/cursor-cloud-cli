@@ -64,7 +64,11 @@ public struct URLSessionHTTPTransport: CursorCloudHTTPTransport {
         _ request: URLRequest
     ) async throws -> (AsyncThrowingStream<String, Error>, HTTPResponseMeta) {
         do {
+            #if canImport(FoundationNetworking)
+            let (bytes, response) = try await LinuxByteStream.open(request, configuration: session.configuration)
+            #else
             let (bytes, response) = try await session.bytes(for: request)
+            #endif
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw CursorCloudError.transportError(
                     "Expected HTTPURLResponse but received \(type(of: response))"
@@ -123,3 +127,119 @@ public struct URLSessionHTTPTransport: CursorCloudHTTPTransport {
         }
     }
 }
+
+#if canImport(FoundationNetworking)
+/// Byte stream for swift-corelibs-foundation, which has no `URLSession.bytes(for:)`.
+struct LinuxByteStream: AsyncSequence, Sendable {
+    typealias Element = UInt8
+    let chunks: AsyncThrowingStream<Data, Error>
+
+    struct AsyncIterator: AsyncIteratorProtocol {
+        var chunkIterator: AsyncThrowingStream<Data, Error>.AsyncIterator
+        var buffer = Data()
+        var index = 0
+        mutating func next() async throws -> UInt8? {
+            while index >= buffer.count {
+                guard let chunk = try await chunkIterator.next() else { return nil }
+                buffer = chunk
+                index = 0
+            }
+            defer { index += 1 }
+            return buffer[buffer.startIndex + index]
+        }
+    }
+
+    func makeAsyncIterator() -> AsyncIterator {
+        AsyncIterator(chunkIterator: chunks.makeAsyncIterator())
+    }
+
+    /// Lines split on LF, with a trailing CR removed, as `AsyncBytes.lines` does for SSE.
+    var lines: AsyncThrowingStream<String, Error> {
+        let chunks = self.chunks
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                var pending = Data()
+                do {
+                    for try await chunk in chunks {
+                        pending.append(chunk)
+                        while let newline = pending.firstIndex(of: 0x0A) {
+                            var line = pending[pending.startIndex..<newline]
+                            if line.last == 0x0D { line = line.dropLast() }
+                            continuation.yield(String(decoding: line, as: UTF8.self))
+                            pending.removeSubrange(pending.startIndex...newline)
+                        }
+                    }
+                    if !pending.isEmpty {
+                        continuation.yield(String(decoding: pending, as: UTF8.self))
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { @Sendable _ in task.cancel() }
+        }
+    }
+
+    static func open(
+        _ request: URLRequest,
+        configuration: URLSessionConfiguration
+    ) async throws -> (LinuxByteStream, URLResponse) {
+        let delegate = Delegate()
+        let (chunks, chunkContinuation) = AsyncThrowingStream<Data, Error>.makeStream()
+        delegate.chunks = chunkContinuation
+        let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+        let task = session.dataTask(with: request)
+        chunkContinuation.onTermination = { @Sendable _ in
+            task.cancel()
+            session.finishTasksAndInvalidate()
+        }
+        let response: URLResponse = try await withCheckedThrowingContinuation { continuation in
+            delegate.setResponseContinuation(continuation)
+            task.resume()
+        }
+        return (LinuxByteStream(chunks: chunks), response)
+    }
+
+    final class Delegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+        private let lock = NSLock()
+        private var responseContinuation: CheckedContinuation<URLResponse, Error>?
+        var chunks: AsyncThrowingStream<Data, Error>.Continuation?
+
+        func setResponseContinuation(_ continuation: CheckedContinuation<URLResponse, Error>) {
+            lock.lock(); responseContinuation = continuation; lock.unlock()
+        }
+
+        private func takeResponseContinuation() -> CheckedContinuation<URLResponse, Error>? {
+            lock.lock(); defer { lock.unlock() }
+            let continuation = responseContinuation
+            responseContinuation = nil
+            return continuation
+        }
+
+        func urlSession(
+            _ session: URLSession,
+            dataTask: URLSessionDataTask,
+            didReceive response: URLResponse,
+            completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+        ) {
+            takeResponseContinuation()?.resume(returning: response)
+            completionHandler(.allow)
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+            chunks?.yield(data)
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            if let error {
+                takeResponseContinuation()?.resume(throwing: error)
+                chunks?.finish(throwing: error)
+            } else {
+                chunks?.finish()
+            }
+            session.finishTasksAndInvalidate()
+        }
+    }
+}
+#endif
